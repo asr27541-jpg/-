@@ -1,0 +1,1787 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Company Puzzle Battle (7x6)</title>
+  <style>
+    :root{
+      --bg:#0b0f1a;
+      --txt:#e9eefc;
+      --muted:#a9b4d6;
+
+      --tile:56px;
+      --gap:8px;
+      --radius:14px;
+
+      --border: 1px solid rgba(255,255,255,.12);
+      --shadow: 0 16px 40px rgba(0,0,0,.35);
+      --shadow2: 0 8px 18px rgba(0,0,0,.35);
+
+      --good:#7cf3c8;
+      --bad:#ff6b8a;
+      --warn:#ffd166;
+
+      --glass: rgba(255,255,255,.08);
+      --glass2: rgba(255,255,255,.05);
+
+      --stage-bg: none;
+    }
+
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      color:var(--txt);
+      background: var(--bg);
+      -webkit-font-smoothing:antialiased;
+      touch-action: manipulation;
+      overflow-x:hidden;
+    }
+
+    /* ===== Scene background ===== */
+    .scene{
+      position:fixed;
+      inset:0;
+      z-index:-3;
+      overflow:hidden;
+      background: radial-gradient(1100px 700px at 20% 10%, rgba(124,243,200,.12), transparent 60%),
+                  radial-gradient(900px 700px at 85% 20%, rgba(255,209,102,.10), transparent 60%),
+                  radial-gradient(900px 700px at 65% 90%, rgba(124,167,255,.10), transparent 60%),
+                  var(--bg);
+    }
+    .sceneBg{
+      position:absolute;
+      inset:-6%;
+      background-image: var(--stage-bg);
+      background-size: cover;
+      background-position: center;
+      transform: scale(1.06);
+      filter: saturate(1.05) contrast(1.03);
+      opacity: .92;
+    }
+    .sceneVignette{
+      position:absolute; inset:0;
+      background:
+        radial-gradient(1200px 700px at 50% 20%, rgba(0,0,0,.18), rgba(0,0,0,.65) 70%),
+        linear-gradient(180deg, rgba(0,0,0,.20), rgba(0,0,0,.58));
+      z-index:1;
+    }
+    .sceneDepth{
+      position:absolute; inset:0;
+      background:
+        radial-gradient(900px 600px at 50% 45%, rgba(255,255,255,.10), transparent 60%),
+        radial-gradient(900px 600px at 50% 80%, rgba(0,0,0,.30), transparent 55%);
+      mix-blend-mode: soft-light;
+      z-index:2;
+      opacity:.8;
+    }
+
+    /* ===== Layout ===== */
+    .wrap{
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 14px 12px 18px;
+      padding-bottom: max(18px, env(safe-area-inset-bottom));
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      position:relative;
+      z-index:1;
+    }
+
+    /* ===== Enemy banner ===== */
+    .stageBanner{
+      position:relative;
+      border-radius: 20px;
+      border: var(--border);
+      background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.05));
+      box-shadow: var(--shadow2);
+      overflow:hidden;
+    }
+    .stageBanner::before{
+      content:"";
+      position:absolute; inset:0;
+      background: linear-gradient(120deg, rgba(124,243,200,.10), transparent 40%),
+                  linear-gradient(300deg, rgba(255,209,102,.10), transparent 45%);
+      pointer-events:none;
+    }
+    .bannerRow{
+      display:grid;
+      grid-template-columns: 116px 1fr;
+      gap:12px;
+      padding: 12px;
+      align-items:center;
+    }
+
+    .enemySlot{
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap:8px;
+    }
+    .spriteWrap{
+      width: 112px;
+      height: 112px;
+      border-radius: 18px;
+      background: rgba(0,0,0,.22);
+      border: 1px solid rgba(255,255,255,.14);
+      box-shadow: 0 12px 22px rgba(0,0,0,.28);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      overflow:hidden;
+      position:relative;
+    }
+    .spriteWrap::after{
+      content:"";
+      position:absolute; inset:0;
+      background: radial-gradient(circle at 30% 20%, rgba(255,255,255,.18), transparent 55%);
+      pointer-events:none;
+    }
+    #enemyImg{
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      transform: translateY(4px);
+      filter: drop-shadow(0 10px 12px rgba(0,0,0,.35));
+      will-change: transform;
+    }
+    .enemyHit{
+      animation: enemyHit .18s ease-out 0s 1;
+    }
+    @keyframes enemyHit{
+      0%{ transform: translateY(4px) translateX(0); }
+      25%{ transform: translateY(4px) translateX(-6px); }
+      55%{ transform: translateY(4px) translateX(6px); }
+      100%{ transform: translateY(4px) translateX(0); }
+    }
+
+    .enemyName{
+      font-size: 12px;
+      color: rgba(233,238,252,.90);
+      letter-spacing:.2px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(0,0,0,.22);
+      border: 1px solid rgba(255,255,255,.12);
+      max-width:112px;
+      text-overflow:ellipsis;
+      overflow:hidden;
+      white-space:nowrap;
+    }
+
+    .bannerInfo{
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      min-width:0;
+    }
+
+    .topLine{
+      display:flex;
+      gap:10px;
+      align-items:baseline;
+      flex-wrap:wrap;
+    }
+    .topLine h1{
+      margin:0;
+      font-size: 16px;
+      letter-spacing:.4px;
+    }
+    .pill{
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(0,0,0,.18);
+      border: 1px solid rgba(255,255,255,.10);
+      color: var(--muted);
+    }
+
+    .speech{
+      position:relative;
+      background: rgba(0,0,0,.30);
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 14px;
+      padding: 9px 10px;
+      font-size: 12px;
+      color: rgba(233,238,252,.92);
+      line-height:1.25rem;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+    }
+    .speech::before{
+      content:"";
+      position:absolute;
+      left:-6px; top: 18px;
+      width: 12px; height: 12px;
+      background: rgba(0,0,0,.30);
+      border-left: 1px solid rgba(255,255,255,.12);
+      border-bottom: 1px solid rgba(255,255,255,.12);
+      transform: rotate(45deg);
+    }
+
+    .bars{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap:8px;
+    }
+    .bar{
+      display:grid;
+      grid-template-columns: auto 1fr auto;
+      align-items:center;
+      gap:10px;
+    }
+    .bar label{
+      font-size:12px;
+      color:var(--muted);
+      min-width: 54px;
+    }
+    .bar .val{
+      font-size:12px;
+      color:var(--muted);
+      min-width: 70px;
+      text-align:right;
+      font-variant-numeric: tabular-nums;
+    }
+    .meter{
+      height: 10px;
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 999px;
+      overflow:hidden;
+      box-shadow: inset 0 2px 10px rgba(0,0,0,.25);
+    }
+    .meter > i{
+      display:block;
+      height:100%;
+      width:50%;
+      background: linear-gradient(90deg, rgba(124,243,200,.95), rgba(124,167,255,.9));
+      border-radius: 999px;
+      box-shadow: 0 0 18px rgba(124,243,200,.15);
+    }
+    .meter.hpP > i{
+      background: linear-gradient(90deg, rgba(255,107,138,.95), rgba(255,209,102,.85));
+      box-shadow: 0 0 18px rgba(255,107,138,.12);
+    }
+
+    /* ===== Main ===== */
+    .main{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap:12px;
+      align-items:start;
+    }
+    .panel{
+      background: linear-gradient(180deg, var(--glass), var(--glass2));
+      border: var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow2);
+      overflow:hidden;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .boardPanel{ padding: 12px; }
+
+    .boardHeader{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      padding-bottom: 10px;
+    }
+
+    .turnInfo{
+      display:flex;
+      gap:8px;
+      align-items:center;
+      flex-wrap:wrap;
+    }
+    .turnInfo .big{
+      font-weight:900;
+      font-size: 13px;
+      letter-spacing:.3px;
+    }
+    .turnInfo .small{
+      font-size:12px;
+      color: var(--muted);
+    }
+
+    .timer{
+      position:relative;
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      background: rgba(0,0,0,.18);
+      border: 1px solid rgba(255,255,255,.12);
+      box-shadow: inset 0 0 0 2px rgba(0,0,0,.12);
+      overflow:hidden;
+      flex: 0 0 auto;
+    }
+    .timer svg{ position:absolute; inset:0; transform: rotate(-90deg); }
+    .timer .tlabel{
+      position:absolute; inset:0;
+      display:flex; align-items:center; justify-content:center;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Board placed in scene */
+    .boardStage{
+      position:relative;
+      width: calc(var(--tile) * 7 + var(--gap) * 6);
+      margin: 0 auto;
+      padding: 14px;
+      border-radius: 22px;
+      background: rgba(0,0,0,.22);
+      border: 1px solid rgba(255,255,255,.12);
+      box-shadow: 0 22px 55px rgba(0,0,0,.38);
+      transform: perspective(900px) rotateX(10deg);
+      transform-origin: 50% 40%;
+    }
+    .boardStage::before{
+      content:"";
+      position:absolute; inset:0;
+      border-radius: 22px;
+      background:
+        radial-gradient(800px 380px at 50% 30%, rgba(255,255,255,.12), transparent 55%),
+        radial-gradient(700px 380px at 50% 90%, rgba(0,0,0,.35), transparent 60%);
+      pointer-events:none;
+      opacity:.95;
+    }
+
+    #board{
+      position:relative;
+      width: calc(var(--tile) * 7 + var(--gap) * 6);
+      height: calc(var(--tile) * 6 + var(--gap) * 5);
+      border-radius: 18px;
+      background: rgba(0,0,0,.26);
+      border: 1px solid rgba(255,255,255,.12);
+      box-shadow: 0 18px 40px rgba(0,0,0,.38);
+      overflow:hidden;
+      touch-action: none;
+      user-select:none;
+      -webkit-user-select:none;
+      z-index:1;
+      will-change: transform;
+    }
+
+    /* shake on damage */
+    .shake{
+      animation: shake .22s ease-out 0s 1;
+    }
+    @keyframes shake{
+      0%{ transform: translate3d(0,0,0); }
+      20%{ transform: translate3d(-3px,2px,0); }
+      45%{ transform: translate3d(3px,-2px,0); }
+      70%{ transform: translate3d(-2px,1px,0); }
+      100%{ transform: translate3d(0,0,0); }
+    }
+
+    .tile{
+      position:absolute;
+      width: var(--tile);
+      height: var(--tile);
+      border-radius: var(--radius);
+      box-shadow:
+        0 10px 18px rgba(0,0,0,.35),
+        inset 0 2px 0 rgba(255,255,255,.18);
+      border: 1px solid rgba(255,255,255,.14);
+      transform: translate3d(0,0,0);
+      transition: transform 110ms ease, filter 110ms ease, opacity 140ms ease;
+    }
+    .tile::after{
+      content:"";
+      position:absolute; inset: 7px;
+      border-radius: calc(var(--radius) - 7px);
+      background: radial-gradient(circle at 25% 22%, rgba(255,255,255,.35), transparent 52%),
+                  radial-gradient(circle at 70% 80%, rgba(0,0,0,.20), transparent 55%);
+      pointer-events:none;
+      opacity:.9;
+      mix-blend-mode: soft-light;
+    }
+    .tile.grabbed{
+      filter: brightness(1.15) saturate(1.05);
+      box-shadow: var(--shadow), 0 0 0 2px rgba(124,243,200,.18), 0 0 24px rgba(124,243,200,.12);
+      transition: none;
+      z-index: 50;
+    }
+    .tile.locked{ filter: saturate(.7) brightness(.9); }
+    .tile.locked .lockBadge{
+      position:absolute;
+      top: -8px; right: -8px;
+      width: 26px; height: 26px;
+      border-radius: 999px;
+      background: rgba(0,0,0,.55);
+      border: 1px solid rgba(255,255,255,.18);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      box-shadow: 0 10px 18px rgba(0,0,0,.35);
+      font-size: 14px;
+      line-height:1;
+      color: rgba(255,255,255,.92);
+      transform: rotate(-10deg);
+    }
+
+    /* light flash particles on clear */
+    .fx{
+      position:absolute;
+      pointer-events:none;
+      left:0; top:0;
+      width: 0; height:0;
+      z-index: 60;
+    }
+    .spark{
+      position:absolute;
+      width: 20px; height: 20px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 35% 35%, rgba(255,255,255,.95), rgba(255,255,255,.0) 62%);
+      filter: blur(.2px);
+      transform: translate(-50%,-50%) scale(.4);
+      opacity: 0;
+      animation: spark .26s ease-out forwards;
+      mix-blend-mode: screen;
+    }
+    @keyframes spark{
+      0%{ opacity:0; transform: translate(-50%,-50%) scale(.4); }
+      25%{ opacity:.95; transform: translate(-50%,-50%) scale(1.05); }
+      100%{ opacity:0; transform: translate(-50%,-50%) scale(1.35); }
+    }
+
+    .logPanel{ padding: 10px 12px 12px; }
+    .logPanel h2{
+      margin:0 0 8px 0;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 850;
+      letter-spacing:.3px;
+    }
+    #battleLog{
+      margin:0;
+      padding:0;
+      list-style:none;
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+      max-height: 180px;
+      overflow:auto;
+      scrollbar-width: thin;
+    }
+    #battleLog li{
+      background: rgba(0,0,0,.22);
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 12px;
+      padding: 9px 10px;
+      font-size: 12px;
+      color: rgba(233,238,252,.92);
+      line-height:1.25rem;
+    }
+    #battleLog b{ color: var(--good); font-weight:950; }
+    #battleLog em{ color: var(--warn); font-style:normal; font-weight:950; }
+    #battleLog strong{ color: var(--bad); font-weight:950; }
+
+    .controls{
+      padding: 12px;
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:space-between;
+      border-top: 1px solid rgba(255,255,255,.10);
+      background: rgba(0,0,0,.14);
+    }
+    .btns{ display:flex; gap:10px; flex-wrap:wrap; }
+    button{
+      appearance:none;
+      border:none;
+      background: rgba(0,0,0,.18);
+      color: var(--txt);
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 850;
+      letter-spacing:.2px;
+      box-shadow: 0 10px 18px rgba(0,0,0,.25);
+    }
+    button:active{ transform: translateY(1px); }
+    button.primary{
+      background: linear-gradient(180deg, rgba(124,243,200,.20), rgba(124,167,255,.12));
+      border-color: rgba(124,243,200,.30);
+      box-shadow: 0 14px 26px rgba(0,0,0,.28);
+    }
+    .hint{
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.2rem;
+    }
+
+    .toast{
+      position: fixed;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,.55);
+      border: 1px solid rgba(255,255,255,.16);
+      color: rgba(233,238,252,.92);
+      padding: 10px 12px;
+      border-radius: 999px;
+      box-shadow: var(--shadow2);
+      font-size: 12px;
+      opacity: 0;
+      pointer-events:none;
+      transition: opacity .18s ease;
+      max-width: min(92vw, 520px);
+      white-space: nowrap;
+      overflow:hidden;
+      text-overflow: ellipsis;
+      z-index: 999;
+    }
+    .toast.show{ opacity: 1; }
+
+    /* ===== START screen overlay ===== */
+    .startOverlay{
+      position:fixed;
+      inset:0;
+      z-index: 9999;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding: 18px 14px;
+      background:
+        radial-gradient(900px 600px at 50% 20%, rgba(124,243,200,.12), transparent 60%),
+        radial-gradient(900px 600px at 70% 70%, rgba(255,209,102,.10), transparent 60%),
+        linear-gradient(180deg, rgba(0,0,0,.65), rgba(0,0,0,.80));
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .startCard{
+      width: min(980px, 100%);
+      border-radius: 22px;
+      border: 1px solid rgba(255,255,255,.14);
+      box-shadow: 0 24px 70px rgba(0,0,0,.55);
+      overflow:hidden;
+      background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.05));
+      position:relative;
+    }
+    .startHero{
+      display:grid;
+      grid-template-columns: 1.25fr .75fr;
+      gap: 0;
+      min-height: 320px;
+    }
+    @media (max-width: 820px){
+      .startHero{ grid-template-columns: 1fr; }
+    }
+    .heroArt{
+      position:relative;
+      overflow:hidden;
+      background:
+        radial-gradient(900px 380px at 30% 20%, rgba(255,255,255,.10), transparent 55%),
+        linear-gradient(135deg, rgba(0,0,0,.10), rgba(0,0,0,.20));
+    }
+    .bossRow{
+      position:absolute;
+      inset: 0;
+      display:flex;
+      align-items:flex-end;
+      justify-content:center;
+      gap: 12px;
+      padding: 18px 18px 10px;
+      opacity:.95;
+    }
+    .bossRow img{
+      width: min(26vw, 240px);
+      height: 280px;
+      object-fit: contain;
+      filter: drop-shadow(0 22px 28px rgba(0,0,0,.45));
+      transform: translateY(8px);
+    }
+    .bossRow img:nth-child(1){ transform: translateY(22px) scale(.92); opacity:.88; }
+    .bossRow img:nth-child(2){ transform: translateY(10px) scale(1.0); opacity:.95; }
+    .bossRow img:nth-child(3){ transform: translateY(26px) scale(.92); opacity:.88; }
+
+    /* simple employee silhouette (no image gen) */
+    .employee{
+      position:absolute;
+      left: 50%;
+      bottom: 10px;
+      transform: translateX(-50%);
+      width: 160px;
+      height: 220px;
+      opacity:.95;
+      filter: drop-shadow(0 18px 28px rgba(0,0,0,.55));
+    }
+    .employee svg{ width:100%; height:100%; }
+    .heroShade{
+      position:absolute; inset:0;
+      background:
+        radial-gradient(700px 260px at 50% 70%, rgba(0,0,0,.00), rgba(0,0,0,.55) 70%),
+        linear-gradient(180deg, rgba(0,0,0,.22), rgba(0,0,0,.45));
+      pointer-events:none;
+    }
+
+    .heroText{
+      padding: 16px 16px 14px;
+      display:flex;
+      flex-direction:column;
+      gap: 12px;
+      justify-content:center;
+    }
+    .heroText h1{
+      margin:0;
+      font-size: 20px;
+      letter-spacing:.4px;
+    }
+    .heroText p{
+      margin:0;
+      color: rgba(233,238,252,.88);
+      font-size: 13px;
+      line-height: 1.25rem;
+    }
+    .startBtns{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+    }
+    .mini{
+      font-size:12px;
+      color: var(--muted);
+      display:flex;
+      gap:10px;
+      align-items:center;
+      flex-wrap:wrap;
+    }
+    .toggle{
+      display:inline-flex;
+      gap:8px;
+      align-items:center;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.18);
+      user-select:none;
+    }
+    .dot{
+      width:10px; height:10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.35);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
+    }
+    .dot.on{
+      background: rgba(124,243,200,.95);
+      box-shadow: 0 0 16px rgba(124,243,200,.20);
+    }
+
+    @media (min-width: 920px){
+      .main{ grid-template-columns: 1fr .95fr; }
+      .bannerRow{ grid-template-columns: 140px 1fr; }
+      .spriteWrap{ width: 132px; height: 132px; }
+      .enemyName{ max-width:132px; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="scene" aria-hidden="true">
+    <div class="sceneBg"></div>
+    <div class="sceneDepth"></div>
+    <div class="sceneVignette"></div>
+  </div>
+
+  <!-- START overlay -->
+  <div class="startOverlay" id="startOverlay">
+    <div class="startCard">
+      <div class="startHero">
+        <div class="heroArt">
+          <div class="bossRow">
+            <img id="startBoss1" alt="本部長" />
+            <img id="startBoss2" alt="常務" />
+            <img id="startBoss3" alt="社長" />
+          </div>
+
+          <div class="employee" aria-hidden="true">
+            <!-- employee silhouette -->
+            <svg viewBox="0 0 200 260" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="rgba(255,255,255,.35)"/>
+                  <stop offset="1" stop-color="rgba(255,255,255,.05)"/>
+                </linearGradient>
+              </defs>
+              <g fill="url(#g1)" stroke="rgba(255,255,255,.18)" stroke-width="2">
+                <circle cx="100" cy="62" r="28"/>
+                <path d="M55 112 Q100 88 145 112 L162 214 Q100 238 38 214 Z"/>
+                <path d="M72 130 L98 150 L125 130 L110 206 L90 206 Z" fill="rgba(124,243,200,.16)" stroke="rgba(124,243,200,.25)"/>
+                <path d="M38 214 Q100 250 162 214 L170 246 Q100 262 30 246 Z" fill="rgba(0,0,0,.15)"/>
+              </g>
+            </svg>
+          </div>
+
+          <div class="heroShade"></div>
+        </div>
+
+        <div class="heroText">
+          <h1>会社バトル・パズル</h1>
+          <p>
+            7×6の盤面を動かして連鎖を作れ。<br>
+            ピンクは回復。コンボ数が攻撃力に加算。<br>
+            <b>本部長 → 常務 → 社長</b> を倒して勝ち残れ。
+          </p>
+
+          <div class="startBtns">
+            <button class="primary" id="btnStart">START</button>
+            <button id="btnHow">遊び方</button>
+          </div>
+
+          <div class="mini">
+            <span class="toggle" id="toggleBgm"><span class="dot on" id="dotBgm"></span> BGM</span>
+            <span class="toggle" id="toggleSfx"><span class="dot on" id="dotSfx"></span> SE</span>
+            <span class="toggle" id="toggleAll"><span class="dot on" id="dotAll"></span> 音 全体</span>
+          </div>
+
+          <p id="howText" style="display:none; margin-top:6px;">
+            ・ドロップを掴んで制限時間内に移動<br>
+            ・3つ以上で消去、落ちコンあり<br>
+            ・ロック🔒は動かせないが揃えば消える
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <section class="stageBanner">
+      <div class="bannerRow">
+        <div class="enemySlot">
+          <div class="spriteWrap">
+            <img id="enemyImg" alt="enemy" />
+          </div>
+          <div class="enemyName" id="enemyName">敵</div>
+        </div>
+
+        <div class="bannerInfo">
+          <div class="topLine">
+            <h1>会社バトル・パズル</h1>
+            <span class="pill" id="stagePill">STAGE 1 / 本部長</span>
+            <span class="pill" id="statePill">YOUR TURN</span>
+            <span class="pill" id="turnPill">TURN 1</span>
+          </div>
+
+          <div class="speech" id="enemySpeech">……まずは基本を見せてもらおう。</div>
+
+          <div class="bars">
+            <div class="bar">
+              <label>ENEMY</label>
+              <div class="meter"><i id="enemyBar"></i></div>
+              <div class="val" id="enemyHPText">0 / 0</div>
+            </div>
+            <div class="bar">
+              <label>YOU</label>
+              <div class="meter hpP"><i id="playerBar"></i></div>
+              <div class="val" id="playerHPText">0 / 0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="main">
+      <section class="panel boardPanel">
+        <div class="boardHeader">
+          <div class="turnInfo">
+            <span class="big" id="turnTitle">あなたのターン</span>
+            <span class="small" id="turnSub">ドロップを掴んで 5 秒動かす</span>
+          </div>
+
+          <div class="timer">
+            <svg viewBox="0 0 44 44">
+              <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="4"/>
+              <circle id="timerArc" cx="22" cy="22" r="18" fill="none" stroke="rgba(124,243,200,.9)" stroke-width="4" stroke-linecap="round"
+                      stroke-dasharray="113.097" stroke-dashoffset="113.097"/>
+            </svg>
+            <div class="tlabel" id="timerLabel">5.0</div>
+          </div>
+        </div>
+
+        <div class="boardStage">
+          <div id="board"></div>
+          <div class="fx" id="fxLayer"></div>
+        </div>
+      </section>
+
+      <section class="panel logPanel">
+        <h2>バトルログ</h2>
+        <ul id="battleLog"></ul>
+
+        <div class="controls">
+          <div class="btns">
+            <button class="primary" id="btnRestart">最初から</button>
+            <button id="btnNextStage">ステージ送り</button>
+          </div>
+          <div class="hint">
+            ・ピンクを消すと回復<br/>
+            ・ロック🔒は<strong>動かせない</strong>が、3つ揃えば消える<br/>
+            ・落ちコンあり / 同時消しは<strong>1コンボ</strong>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  // ======================
+  // Assets (敵は作成順)
+  // ======================
+  const ASSETS = {
+    bg: [
+      "assets/bg_office.png",
+      "assets/bg_meeting.png",
+      "assets/bg_president.png",
+    ],
+    enemy: [
+      "assets/enemy_1_honbucho.png",   // 本部長
+      "assets/enemy_2_jomu.png",       // 常務
+      "assets/enemy_3_president.png",  // 社長
+    ],
+  };
+
+  // ======================
+  // Audio (WebAudio: BGM + SFX)
+  // ======================
+  let audioCtx = null;
+  let masterGain, bgmGain, sfxGain;
+  let bgmOn = true, sfxOn = true, allOn = true;
+  let bgmNodes = [];
+  let bgmTimer = null;
+
+  function ensureAudio(){
+    if (audioCtx) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    masterGain = audioCtx.createGain();
+    bgmGain = audioCtx.createGain();
+    sfxGain = audioCtx.createGain();
+
+    masterGain.gain.value = 0.8;
+    bgmGain.gain.value = 0.35;
+    sfxGain.gain.value = 0.75;
+
+    bgmGain.connect(masterGain);
+    sfxGain.connect(masterGain);
+    masterGain.connect(audioCtx.destination);
+
+    applyAudioToggles();
+  }
+
+  function applyAudioToggles(){
+    if (!audioCtx) return;
+    const master = allOn ? 1.0 : 0.0;
+    masterGain.gain.setTargetAtTime(0.8 * master, audioCtx.currentTime, 0.02);
+
+    const bgm = (allOn && bgmOn) ? 1.0 : 0.0;
+    const sfx = (allOn && sfxOn) ? 1.0 : 0.0;
+    bgmGain.gain.setTargetAtTime(0.35 * bgm, audioCtx.currentTime, 0.02);
+    sfxGain.gain.setTargetAtTime(0.75 * sfx, audioCtx.currentTime, 0.02);
+  }
+
+  // --- simple “office tension” BGM loop: soft chords with low pulse
+  function startBgm(){
+    ensureAudio();
+    stopBgm();
+
+    const tempo = 110; // bpm
+    const beat = 60/tempo;
+    const now = audioCtx.currentTime + 0.05;
+
+    // chord progression (minor-ish)
+    const prog = [
+      [196.00, 246.94, 293.66], // G3 B3 D4 (sounds like G major)
+      [174.61, 220.00, 261.63], // F3 A3 C4
+      [164.81, 207.65, 246.94], // E3 G#3 B3 (E major-ish)
+      [146.83, 196.00, 246.94], // D3 G3 B3 (D sus-ish)
+    ];
+
+    function schedule(){
+      const start = audioCtx.currentTime + 0.05;
+      let t = start;
+      for (let bar=0; bar<4; bar++){
+        const chord = prog[bar];
+        // pad
+        chord.forEach((f, idx) => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = idx === 0 ? "triangle" : "sine";
+          osc.frequency.value = f;
+          g.gain.value = 0.0;
+          osc.connect(g).connect(bgmGain);
+
+          // slow attack/release
+          g.gain.setValueAtTime(0.0, t);
+          g.gain.linearRampToValueAtTime(0.10, t + 0.06);
+          g.gain.linearRampToValueAtTime(0.06, t + beat*3.6);
+          g.gain.linearRampToValueAtTime(0.0, t + beat*4.0);
+
+          osc.start(t);
+          osc.stop(t + beat*4.05);
+
+          bgmNodes.push(osc, g);
+        });
+
+        // low pulse
+        for (let i=0;i<4;i++){
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = "square";
+          osc.frequency.value = chord[0]/2; // sub
+          g.gain.value = 0.0;
+          osc.connect(g).connect(bgmGain);
+
+          const tt = t + i*beat;
+          g.gain.setValueAtTime(0.0, tt);
+          g.gain.linearRampToValueAtTime(0.05, tt + 0.01);
+          g.gain.linearRampToValueAtTime(0.0, tt + 0.08);
+
+          osc.start(tt);
+          osc.stop(tt + 0.12);
+
+          bgmNodes.push(osc, g);
+        }
+
+        t += beat*4;
+      }
+
+      // loop schedule
+      bgmTimer = setTimeout(schedule, beat*16*1000 - 120);
+    }
+    schedule();
+  }
+
+  function stopBgm(){
+    if (bgmTimer){ clearTimeout(bgmTimer); bgmTimer = null; }
+    bgmNodes.forEach(n => { try{ n.disconnect(); }catch(_){} });
+    bgmNodes = [];
+  }
+
+  // --- SFX
+  function sfxMove(){
+    if (!audioCtx) return; // will be started at START
+    if (!(allOn && sfxOn)) return;
+    // short click blip
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(520, t);
+    osc.frequency.exponentialRampToValueAtTime(740, t + 0.03);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.10, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    osc.connect(g).connect(sfxGain);
+    osc.start(t);
+    osc.stop(t + 0.06);
+  }
+
+  function sfxClear(){
+    if (!audioCtx) return;
+    if (!(allOn && sfxOn)) return;
+    const t = audioCtx.currentTime;
+    // “shimmer” two oscillators
+    const osc1 = audioCtx.createOscillator();
+    const osc2 = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc1.type = "sine";
+    osc2.type = "sine";
+    osc1.frequency.setValueAtTime(880, t);
+    osc2.frequency.setValueAtTime(1320, t);
+    osc1.frequency.exponentialRampToValueAtTime(660, t + 0.08);
+    osc2.frequency.exponentialRampToValueAtTime(990, t + 0.08);
+
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.18, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.10);
+
+    osc1.connect(g); osc2.connect(g);
+    g.connect(sfxGain);
+    osc1.start(t); osc2.start(t);
+    osc1.stop(t + 0.11); osc2.stop(t + 0.11);
+  }
+
+  function sfxHit(){
+    if (!audioCtx) return;
+    if (!(allOn && sfxOn)) return;
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(160, t);
+    osc.frequency.exponentialRampToValueAtTime(90, t + 0.10);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.18, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    osc.connect(g).connect(sfxGain);
+    osc.start(t);
+    osc.stop(t + 0.13);
+  }
+
+  // ======================
+  // Game config
+  // ======================
+  const COLS = 7, ROWS = 6;
+  const COLORS = [
+    { name:"赤",   a:"#ff4d6d", b:"#ff9a6a" },
+    { name:"青",   a:"#4da3ff", b:"#78d4ff" },
+    { name:"黄",   a:"#ffd166", b:"#fff3a6" },
+    { name:"緑",   a:"#3fe58b", b:"#b7ffda" },
+    { name:"紫",   a:"#9b5cff", b:"#d7b0ff" },
+    { name:"桃",   a:"#ff6bd6", b:"#ffd1ea" }, // Pink
+  ];
+  const PINK_INDEX = 5;
+  const MOVE_TIME_MS = 5000;
+  const COMBO_TABLE = [1.00, 1.30, 1.60, 2.00, 2.50, 3.10, 3.80, 4.60, 5.50, 6.50];
+
+  const ENEMY_SPEECH = [
+    ["……まずは基本を見せてもらおう。","コンボより報連相だ。","落ち着け。慌てるとミスるぞ。"],
+    ["ロック？ 仕様です。仕様。","会議は長い。盤面も固い。","その一手、議事録に残すぞ。"],
+    ["社長室へようこそ。ここから本番だ。","成果は数字。コンボも数字。","甘えるな。発狂モード、入るぞ。"]
+  ];
+
+  const STAGES = [
+    { name:"本部長", enemyHP:350, enemyAtk:10, gimmick: (ctx)=>{} },
+    { name:"常務",   enemyHP:550, enemyAtk:14, gimmick: (ctx)=>{ if (ctx.turn % 2 === 0) lockRandom(2); } },
+    { name:"社長",   enemyHP:800, enemyAtk:18, gimmick: (ctx)=>{ const below = ctx.enemyHP <= ctx.enemyMaxHP * 0.5; lockRandom(below ? 2 : 1); } },
+  ];
+
+  const PLAYER_MAX_HP = 120;
+  const BASE_ATK = 50;
+  const HEAL_PER_PINK = 3;
+
+  // ======================
+  // DOM
+  // ======================
+  const elBoard = document.getElementById("board");
+  const elFx = document.getElementById("fxLayer");
+  const elLog = document.getElementById("battleLog");
+  const elStagePill = document.getElementById("stagePill");
+  const elStatePill = document.getElementById("statePill");
+  const elTurnPill = document.getElementById("turnPill");
+  const elEnemyBar = document.getElementById("enemyBar");
+  const elPlayerBar = document.getElementById("playerBar");
+  const elEnemyHPText = document.getElementById("enemyHPText");
+  const elPlayerHPText = document.getElementById("playerHPText");
+  const elTurnTitle = document.getElementById("turnTitle");
+  const elTurnSub = document.getElementById("turnSub");
+  const elTimerArc = document.getElementById("timerArc");
+  const elTimerLabel = document.getElementById("timerLabel");
+  const elToast = document.getElementById("toast");
+
+  const elEnemyImg = document.getElementById("enemyImg");
+  const elEnemyName = document.getElementById("enemyName");
+  const elEnemySpeech = document.getElementById("enemySpeech");
+
+  // START screen
+  const elStart = document.getElementById("startOverlay");
+  const elStartBoss1 = document.getElementById("startBoss1");
+  const elStartBoss2 = document.getElementById("startBoss2");
+  const elStartBoss3 = document.getElementById("startBoss3");
+  const btnStart = document.getElementById("btnStart");
+  const btnHow = document.getElementById("btnHow");
+  const howText = document.getElementById("howText");
+
+  const toggleBgm = document.getElementById("toggleBgm");
+  const toggleSfx = document.getElementById("toggleSfx");
+  const toggleAll = document.getElementById("toggleAll");
+  const dotBgm = document.getElementById("dotBgm");
+  const dotSfx = document.getElementById("dotSfx");
+  const dotAll = document.getElementById("dotAll");
+
+  document.getElementById("btnRestart").addEventListener("click", () => startGame());
+  document.getElementById("btnNextStage").addEventListener("click", () => { if (state !== "PLAYER_MOVE") return; nextStage(true); });
+
+  // wire start assets
+  elStartBoss1.src = ASSETS.enemy[0];
+  elStartBoss2.src = ASSETS.enemy[1];
+  elStartBoss3.src = ASSETS.enemy[2];
+
+  btnHow.addEventListener("click", () => {
+    howText.style.display = (howText.style.display === "none") ? "block" : "none";
+  });
+
+  toggleBgm.addEventListener("click", () => {
+    bgmOn = !bgmOn;
+    dotBgm.classList.toggle("on", bgmOn);
+    applyAudioToggles();
+  });
+  toggleSfx.addEventListener("click", () => {
+    sfxOn = !sfxOn;
+    dotSfx.classList.toggle("on", sfxOn);
+    applyAudioToggles();
+  });
+  toggleAll.addEventListener("click", () => {
+    allOn = !allOn;
+    dotAll.classList.toggle("on", allOn);
+    applyAudioToggles();
+  });
+
+  btnStart.addEventListener("click", async () => {
+    // iOS対策：ユーザー操作でAudioContextを起動
+    ensureAudio();
+    if (audioCtx.state === "suspended") await audioCtx.resume();
+    applyAudioToggles();
+    startBgm();
+
+    elStart.style.display = "none";
+    startGame();
+  });
+
+  // ======================
+  // Helpers
+  // ======================
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const randInt = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+
+  function showToast(msg){
+    elToast.textContent = msg;
+    elToast.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => elToast.classList.remove("show"), 1200);
+  }
+  function logLine(html){
+    const li = document.createElement("li");
+    li.innerHTML = html;
+    elLog.prepend(li);
+    while (elLog.children.length > 14) elLog.removeChild(elLog.lastChild);
+  }
+
+  // board size fit
+  function fitBoard(){
+    const pad = 24;
+    const maxW = Math.min(window.innerWidth - pad, 520);
+    const gap = Math.round(clamp(maxW / 70, 6, 10));
+    const tile = Math.floor((maxW - gap * (COLS - 1)) / COLS);
+
+    document.documentElement.style.setProperty("--tile", tile + "px");
+    document.documentElement.style.setProperty("--gap", gap + "px");
+    document.documentElement.style.setProperty("--radius", Math.round(tile * 0.26) + "px");
+  }
+  window.addEventListener("resize", () => { fitBoard(); layoutAllTiles(); });
+  fitBoard();
+
+  function cellToXY(x,y){
+    const tile = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tile"));
+    const gap  = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--gap"));
+    return { px: x * (tile + gap), py: y * (tile + gap) };
+  }
+
+  // ======================
+  // Visual FX
+  // ======================
+  function spawnClearFx(x, y){
+    // spawn a couple sparks near the cleared tile center
+    const tile = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tile"));
+    const gap  = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--gap"));
+    const cx = x * (tile + gap) + tile/2;
+    const cy = y * (tile + gap) + tile/2;
+
+    for (let i=0;i<2;i++){
+      const s = document.createElement("div");
+      s.className = "spark";
+      const jx = (Math.random()*18 - 9);
+      const jy = (Math.random()*18 - 9);
+      s.style.left = (cx + jx) + "px";
+      s.style.top  = (cy + jy) + "px";
+      elFx.appendChild(s);
+      s.addEventListener("animationend", () => s.remove(), {once:true});
+    }
+  }
+
+  function shakeBoard(){
+    elBoard.classList.remove("shake");
+    void elBoard.offsetWidth;
+    elBoard.classList.add("shake");
+  }
+  function hitEnemySprite(){
+    elEnemyImg.classList.remove("enemyHit");
+    void elEnemyImg.offsetWidth;
+    elEnemyImg.classList.add("enemyHit");
+  }
+
+  // ======================
+  // Game state
+  // ======================
+  let grid = [];
+  let tileEls = [];
+  let state = "IDLE";
+  let stageIndex = 0;
+  let turn = 1;
+  let playerHP = PLAYER_MAX_HP;
+  let enemyHP = 0;
+  let enemyMaxHP = 0;
+
+  // drag
+  let pointerActive = false;
+  let grabbed = null;
+  let moveStartTime = 0;
+  let moveRAF = 0;
+
+  // move sound throttle
+  let lastMoveSfxAt = 0;
+
+  // ======================
+  // Stage visuals
+  // ======================
+  function applyStageVisuals(i){
+    const bgUrl = ASSETS.bg[i] || "";
+    document.documentElement.style.setProperty("--stage-bg", bgUrl ? `url("${bgUrl}")` : "none");
+
+    elEnemyImg.style.display = "";
+    elEnemyImg.src = ASSETS.enemy[i] || "";
+    elEnemyImg.onerror = () => { elEnemyImg.style.display="none"; };
+
+    elEnemyName.textContent = STAGES[i].name;
+    const lines = ENEMY_SPEECH[i] || ["……"];
+    elEnemySpeech.textContent = lines[randInt(0, lines.length-1)];
+  }
+
+  // ======================
+  // Game flow
+  // ======================
+  function startGame(){
+    stageIndex = 0;
+    turn = 1;
+    playerHP = PLAYER_MAX_HP;
+    elLog.innerHTML = "";
+    buildBoard();
+    startStage(stageIndex, true);
+    logLine(`開始：<b>本部長</b>→<b>常務</b>→<b>社長</b>を倒せ`);
+  }
+
+  function startStage(i, freshEnemy){
+    const st = STAGES[i];
+    enemyMaxHP = st.enemyHP;
+    if (freshEnemy) enemyHP = enemyMaxHP;
+
+    applyStageVisuals(i);
+    updateHUD();
+
+    elStagePill.textContent = `STAGE ${i+1} / ${st.name}`;
+    logLine(`STAGE ${i+1}：<b>${st.name}</b> 登場（敵HP ${enemyMaxHP} / 攻撃 ${st.enemyAtk}）`);
+    beginPlayerTurn();
+  }
+
+  function nextStage(force=false){
+    if (!force && enemyHP > 0) return;
+    if (stageIndex >= STAGES.length - 1){
+      logLine(`<b>クリア！</b> 社長を倒した。`);
+      showToast("クリア！");
+      state = "IDLE";
+      elStatePill.textContent = "CLEARED";
+      elTurnTitle.textContent = "クリア！";
+      elTurnSub.textContent = "「最初から」で再挑戦";
+      return;
+    }
+    stageIndex++;
+    turn = 1;
+    startStage(stageIndex, true);
+  }
+
+  // ======================
+  // Board build
+  // ======================
+  function buildBoard(){
+    grid = Array.from({length: ROWS}, () =>
+      Array.from({length: COLS}, () => ({ color: 0, locked:false }))
+    );
+    tileEls = Array.from({length: ROWS}, () => Array(COLS).fill(null));
+
+    for (let y=0; y<ROWS; y++){
+      for (let x=0; x<COLS; x++){
+        grid[y][x].color = randomColorAvoidMatch(x,y);
+        grid[y][x].locked = false;
+      }
+    }
+
+    elBoard.innerHTML = "";
+    for (let y=0; y<ROWS; y++){
+      for (let x=0; x<COLS; x++){
+        const el = document.createElement("div");
+        el.className = "tile";
+        elBoard.appendChild(el);
+        tileEls[y][x] = el;
+        renderTile(x,y);
+      }
+    }
+    layoutAllTiles();
+
+    elBoard.onpointerdown = onPointerDown;
+    window.addEventListener("pointermove", onPointerMove, {passive:false});
+    window.addEventListener("pointerup", onPointerUp, {passive:true});
+    window.addEventListener("pointercancel", onPointerUp, {passive:true});
+  }
+
+  function randomColorAvoidMatch(x,y){
+    let tries = 0;
+    while (tries++ < 20){
+      const c = randInt(0, COLORS.length-1);
+      const left1 = x>=1 ? grid[y][x-1].color : null;
+      const left2 = x>=2 ? grid[y][x-2].color : null;
+      const up1   = y>=1 ? grid[y-1][x].color : null;
+      const up2   = y>=2 ? grid[y-2][x].color : null;
+      if (left1 === c && left2 === c) continue;
+      if (up1 === c && up2 === c) continue;
+      return c;
+    }
+    return randInt(0, COLORS.length-1);
+  }
+
+  function layoutAllTiles(){
+    for (let y=0; y<ROWS; y++) for (let x=0; x<COLS; x++) placeTile(x,y);
+  }
+
+  function placeTile(x,y){
+    const el = tileEls[y][x];
+    if (!el) return;
+    const {px,py} = cellToXY(x,y);
+    el.style.transform = `translate3d(${px}px, ${py}px, 0)`;
+  }
+
+  function renderTile(x,y){
+    const cell = grid[y][x];
+    const el = tileEls[y][x];
+    const c = COLORS[cell.color];
+    el.style.background = `linear-gradient(180deg, ${c.b}, ${c.a})`;
+    el.classList.toggle("locked", !!cell.locked);
+
+    let badge = el.querySelector(".lockBadge");
+    if (cell.locked){
+      if (!badge){
+        badge = document.createElement("div");
+        badge.className = "lockBadge";
+        badge.textContent = "🔒";
+        el.appendChild(badge);
+      }
+    } else {
+      if (badge) badge.remove();
+    }
+  }
+
+  function updateHUD(){
+    elEnemyHPText.textContent = `${enemyHP} / ${enemyMaxHP}`;
+    elPlayerHPText.textContent = `${playerHP} / ${PLAYER_MAX_HP}`;
+    elEnemyBar.style.width = `${clamp(enemyHP/enemyMaxHP,0,1)*100}%`;
+    elPlayerBar.style.width = `${clamp(playerHP/PLAYER_MAX_HP,0,1)*100}%`;
+    elTurnPill.textContent = `TURN ${turn}`;
+  }
+
+  // ======================
+  // Turn flow
+  // ======================
+  function beginPlayerTurn(){
+    state = "PLAYER_MOVE";
+    elStatePill.textContent = "YOUR TURN";
+    elTurnTitle.textContent = "あなたのターン";
+    elTurnSub.textContent = "ドロップを掴んで 5 秒動かす（ロックは動かせない）";
+
+    STAGES[stageIndex].gimmick({turn, enemyHP, enemyMaxHP});
+    updateHUD();
+
+    startMoveTimer();
+  }
+
+  function startMoveTimer(){
+    moveStartTime = performance.now();
+    cancelAnimationFrame(moveRAF);
+
+    const circumference = 2 * Math.PI * 18;
+    elTimerArc.setAttribute("stroke-dasharray", circumference.toFixed(3));
+    elTimerArc.setAttribute("stroke-dashoffset", circumference.toFixed(3));
+
+    const tick = (t) => {
+      if (state !== "PLAYER_MOVE") return;
+      const elapsed = t - moveStartTime;
+      const left = clamp(1 - elapsed / MOVE_TIME_MS, 0, 1);
+      elTimerLabel.textContent = (left * 5).toFixed(1);
+
+      const offset = circumference * (1 - left);
+      elTimerArc.setAttribute("stroke-dashoffset", offset.toFixed(3));
+
+      if (left <= 0){
+        if (pointerActive) forceRelease();
+        endPlayerMove();
+        return;
+      }
+      moveRAF = requestAnimationFrame(tick);
+    };
+    moveRAF = requestAnimationFrame(tick);
+  }
+
+  async function endPlayerMove(){
+    if (state !== "PLAYER_MOVE") return;
+    state = "RESOLVE";
+    elStatePill.textContent = "RESOLVE";
+    elTurnTitle.textContent = "判定中…";
+    elTurnSub.textContent = "消去 → 落下 → 補充 → 落ちコン";
+
+    if (grabbed) finalizeGrabPosition();
+
+    const result = await resolveBoard();
+    await applyPlayerResult(result);
+
+    if (enemyHP <= 0){
+      logLine(`<b>${STAGES[stageIndex].name}</b> を倒した！`);
+      elEnemySpeech.textContent = "……やるじゃないか。";
+      showToast("撃破！");
+      await sleep(300);
+      nextStage();
+      return;
+    }
+
+    await enemyAttack();
+    if (playerHP <= 0){
+      logLine(`<strong>ゲームオーバー</strong>…（HP 0）`);
+      elEnemySpeech.textContent = "残念。次は“資料”を用意して来い。";
+      showToast("GAME OVER");
+      state = "IDLE";
+      elStatePill.textContent = "GAME OVER";
+      elTurnTitle.textContent = "ゲームオーバー";
+      elTurnSub.textContent = "「最初から」で再挑戦";
+      return;
+    }
+
+    turn++;
+    beginPlayerTurn();
+  }
+
+  async function enemyAttack(){
+    state = "ENEMY_ATTACK";
+    elStatePill.textContent = "ENEMY";
+    elTurnTitle.textContent = "敵のターン";
+    elTurnSub.textContent = "攻撃してくる…";
+
+    await sleep(240);
+
+    const atk = STAGES[stageIndex].enemyAtk;
+    playerHP = clamp(playerHP - atk, 0, PLAYER_MAX_HP);
+    updateHUD();
+
+    // damage SFX + shake
+    sfxHit();
+    shakeBoard();
+
+    logLine(`<strong>${STAGES[stageIndex].name}</strong> の攻撃！ あなたに <strong>${atk}</strong> ダメージ`);
+
+    const lines = ENEMY_SPEECH[stageIndex] || ["……"];
+    elEnemySpeech.textContent = lines[randInt(0, lines.length-1)];
+
+    await sleep(220);
+  }
+
+  function lockRandom(count){
+    const candidates = [];
+    for (let y=0; y<ROWS; y++){
+      for (let x=0; x<COLS; x++){
+        if (!grid[y][x].locked) candidates.push({x,y});
+      }
+    }
+    if (candidates.length === 0) return;
+    const pickN = Math.min(count, candidates.length);
+    for (let i=0; i<pickN; i++){
+      const idx = randInt(0, candidates.length-1);
+      const {x,y} = candidates.splice(idx,1)[0];
+      grid[y][x].locked = true;
+      renderTile(x,y);
+    }
+    logLine(`<em>妨害</em>：ロック🔒が ${pickN} 個付与された`);
+    showToast(`ロック ${pickN}個`);
+  }
+
+  // ======================
+  // Resolve loop + FX + SFX
+  // ======================
+  async function resolveBoard(){
+    let combos = 0, totalCleared = 0, pinkCleared = 0;
+
+    while (true){
+      const toClear = findMatches();
+      if (toClear.size === 0) break;
+
+      combos++;
+
+      // sound + light effect once per combo tick
+      sfxClear();
+
+      const clearCells = Array.from(toClear).map(s => {
+        const [y,x] = s.split(",").map(Number);
+        return {x,y};
+      });
+
+      for (const {x,y} of clearCells){
+        totalCleared++;
+        if (grid[y][x].color === PINK_INDEX) pinkCleared++;
+        spawnClearFx(x,y); // light sparks
+      }
+
+      for (const {x,y} of clearCells){
+        const el = tileEls[y][x];
+        el.style.opacity = "0";
+        el.style.filter = "brightness(1.2) saturate(1.2)";
+      }
+      await sleep(140);
+
+      for (const {x,y} of clearCells) grid[y][x] = null;
+      await collapseAndRefill();
+
+      if (combos >= 2) showToast(`${combos} COMBO!`);
+      await sleep(40);
+    }
+
+    return { combos, totalCleared, pinkCleared };
+  }
+
+  function findMatches(){
+    const set = new Set();
+
+    // Horizontal
+    for (let y=0; y<ROWS; y++){
+      let runColor=null, runStart=0, runLen=0;
+      for (let x=0; x<COLS; x++){
+        const cell = grid[y][x];
+        const c = cell ? cell.color : null;
+        if (c !== null && c === runColor) runLen++;
+        else{
+          if (runColor !== null && runLen >= 3){
+            for (let k=0; k<runLen; k++) set.add(`${y},${runStart+k}`);
+          }
+          runColor = c;
+          runStart = x;
+          runLen = (c === null) ? 0 : 1;
+        }
+      }
+      if (runColor !== null && runLen >= 3){
+        for (let k=0; k<runLen; k++) set.add(`${y},${runStart+k}`);
+      }
+    }
+
+    // Vertical
+    for (let x=0; x<COLS; x++){
+      let runColor=null, runStart=0, runLen=0;
+      for (let y=0; y<ROWS; y++){
+        const cell = grid[y][x];
+        const c = cell ? cell.color : null;
+        if (c !== null && c === runColor) runLen++;
+        else{
+          if (runColor !== null && runLen >= 3){
+            for (let k=0; k<runLen; k++) set.add(`${runStart+k},${x}`);
+          }
+          runColor = c;
+          runStart = y;
+          runLen = (c === null) ? 0 : 1;
+        }
+      }
+      if (runColor !== null && runLen >= 3){
+        for (let k=0; k<runLen; k++) set.add(`${runStart+k},${x}`);
+      }
+    }
+
+    return set;
+  }
+
+  async function collapseAndRefill(){
+    for (let x=0; x<COLS; x++){
+      const col = [];
+      for (let y=ROWS-1; y>=0; y--){
+        if (grid[y][x] !== null) col.push(grid[y][x]);
+      }
+      while (col.length < ROWS){
+        col.push({ color: randInt(0, COLORS.length-1), locked:false });
+      }
+      for (let y=ROWS-1; y>=0; y--){
+        grid[y][x] = col[ROWS-1-y];
+      }
+    }
+
+    for (let y=0; y<ROWS; y++){
+      for (let x=0; x<COLS; x++){
+        renderTile(x,y);
+        tileEls[y][x].style.opacity = "1";
+        tileEls[y][x].style.filter = "";
+      }
+    }
+    layoutAllTiles();
+    await sleep(150);
+  }
+
+  async function applyPlayerResult({combos, totalCleared, pinkCleared}){
+    const comboMult = getComboMultiplier(combos);
+    const clearBonus = 1 + 0.02 * totalCleared;
+    const dmg = combos > 0 ? Math.floor(BASE_ATK * comboMult * clearBonus) : 0;
+
+    const heal = pinkCleared * HEAL_PER_PINK;
+
+    if (combos > 0){
+      enemyHP = clamp(enemyHP - dmg, 0, enemyMaxHP);
+      playerHP = clamp(playerHP + heal, 0, PLAYER_MAX_HP);
+      updateHUD();
+
+      // enemy hit shake + sfx
+      hitEnemySprite();
+      sfxHit();
+
+      logLine(`あなた：<b>${combos}</b> コンボ / 消去 <b>${totalCleared}</b> / ピンク <b>${pinkCleared}</b> → ダメージ <b>${dmg}</b> / 回復 <b>${heal}</b>`);
+      elEnemySpeech.textContent = combos >= 4 ? "なっ…その連鎖は想定外だ！" : "ふむ。まだ余裕だな。";
+    } else {
+      logLine(`あなた：消せなかった…（ダメージ 0 / 回復 0）`);
+      showToast("NO MATCH");
+      elEnemySpeech.textContent = "手が止まってるぞ。会議なら怒られるやつだ。";
+    }
+
+    await sleep(220);
+  }
+
+  function getComboMultiplier(combos){
+    if (combos <= 0) return 0;
+    if (combos <= COMBO_TABLE.length) return COMBO_TABLE[combos-1];
+    return COMBO_TABLE[COMBO_TABLE.length-1] + (combos - COMBO_TABLE.length) * 0.6;
+  }
+
+  // ======================
+  // Pointer controls + move SFX
+  // ======================
+  function onPointerDown(e){
+    if (state !== "PLAYER_MOVE") return;
+
+    const rect = elBoard.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    const cell = pointToCell(px, py);
+    if (!cell) return;
+
+    const {x,y} = cell;
+    if (grid[y][x].locked){
+      showToast("ロックは動かせない");
+      return;
+    }
+
+    pointerActive = true;
+    elBoard.setPointerCapture?.(e.pointerId);
+
+    grabbed = {
+      el: tileEls[y][x],
+      pointerId: e.pointerId,
+      lastCell: {x,y},
+    };
+
+    grabbed.el.classList.add("grabbed");
+    const origin = cellToXY(x,y);
+    const tile = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tile"));
+    grabbed.grabOffset = { dx: px - origin.px - tile/2, dy: py - origin.py - tile/2 };
+
+    e.preventDefault();
+  }
+
+  function onPointerMove(e){
+    if (!pointerActive || !grabbed) return;
+    if (state !== "PLAYER_MOVE") return;
+    if (e.pointerId !== grabbed.pointerId) return;
+
+    const rect = elBoard.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+
+    const tile = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tile"));
+    const tx = px - tile/2 - grabbed.grabOffset.dx;
+    const ty = py - tile/2 - grabbed.grabOffset.dy;
+    grabbed.el.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+
+    const cell = pointToCell(px, py);
+    if (!cell) return;
+
+    const {x,y} = cell;
+    const lx = grabbed.lastCell.x, ly = grabbed.lastCell.y;
+    const dx = x - lx, dy = y - ly;
+
+    if (Math.abs(dx) + Math.abs(dy) === 1){
+      if (grid[y][x].locked){
+        showToast("ロックは動かせない");
+        return;
+      }
+      swapCells(lx, ly, x, y);
+      grabbed.lastCell = {x,y};
+
+      // movement SE (throttled)
+      const now = performance.now();
+      if (now - lastMoveSfxAt > 55){
+        sfxMove();
+        lastMoveSfxAt = now;
+      }
+    }
+
+    e.preventDefault();
+  }
+
+  function onPointerUp(e){
+    if (!pointerActive || !grabbed) return;
+    if (e.pointerId !== grabbed.pointerId) return;
+
+    pointerActive = false;
+    finalizeGrabPosition();
+    endPlayerMove();
+  }
+
+  function forceRelease(){
+    pointerActive = false;
+    finalizeGrabPosition();
+  }
+
+  function finalizeGrabPosition(){
+    if (!grabbed) return;
+    const {x,y} = grabbed.lastCell;
+    grabbed.el.classList.remove("grabbed");
+    placeTile(x,y);
+    grabbed = null;
+  }
+
+  function pointToCell(px, py){
+    const tile = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tile"));
+    const gap  = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--gap"));
+    const cellW = tile + gap;
+
+    let x = Math.floor(px / cellW);
+    let y = Math.floor(py / cellW);
+
+    if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return null;
+
+    const inX = px - x*cellW;
+    const inY = py - y*cellW;
+    if (inX > tile || inY > tile) return null;
+
+    return {x,y};
+  }
+
+  function swapCells(x1,y1,x2,y2){
+    const tmp = grid[y1][x1];
+    grid[y1][x1] = grid[y2][x2];
+    grid[y2][x2] = tmp;
+
+    const el1 = tileEls[y1][x1];
+    const el2 = tileEls[y2][x2];
+    tileEls[y1][x1] = el2;
+    tileEls[y2][x2] = el1;
+
+    if (!(grabbed && grabbed.el === el1)) placeTile(x2,y2);
+    if (!(grabbed && grabbed.el === el2)) placeTile(x1,y1);
+
+    renderTile(x1,y1);
+    renderTile(x2,y2);
+  }
+})();
+</script>
+</body>
+</html>
